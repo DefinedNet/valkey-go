@@ -88,6 +88,10 @@ func (p *txproxy) DoCache(_ context.Context, _ valkey.Cacheable, _ time.Duration
 	panic("not implemented")
 }
 
+func (p *txproxy) DoCacheFn(_ context.Context, _ valkey.Cacheable, _ time.Duration, _ valkey.CacheFn) (resp valkey.ValkeyResult) {
+	panic("not implemented")
+}
+
 func (p *txproxy) DoMultiCache(_ context.Context, _ ...valkey.CacheableTTL) (resp []valkey.ValkeyResult) {
 	panic("not implemented")
 }

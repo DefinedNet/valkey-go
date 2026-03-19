@@ -357,6 +357,16 @@ type Client interface {
 	// The cmd parameter is recycled after passing into DoCache() and should not be reused.
 	DoCache(ctx context.Context, cmd Cacheable, ttl time.Duration) (resp ValkeyResult)
 
+	// DoCacheFn is similar to DoCache, but accepts a CacheFn callback.
+	// When the value is fetched from Valkey (cache miss), the callback is invoked with the ValkeyMessage.
+	// If the callback returns a non-nil error, that error is propagated to the caller.
+	// If the callback returns a nil error, the associated value is cached alongside the ValkeyMessage.
+	// On subsequent cache hits, the callback is not invoked, and the cached value is available
+	// via ValkeyResult.CacheExtra().
+	// The fn must be fast and must not block, as it may be called while a cache lock is held.
+	// The cmd parameter is recycled after passing into DoCacheFn() and should not be reused.
+	DoCacheFn(ctx context.Context, cmd Cacheable, ttl time.Duration, fn CacheFn) (resp ValkeyResult)
+
 	// DoMultiCache is similar to DoCache but works with multiple cacheable commands across different slots.
 	// It will first group commands by slots and will send only cache missed commands to valkey.
 	DoMultiCache(ctx context.Context, multi ...CacheableTTL) (resp []ValkeyResult)

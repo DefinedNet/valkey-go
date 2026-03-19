@@ -1203,7 +1203,7 @@ func TestSentinelClientDelegate(t *testing.T) {
 
 	t.Run("Delegate DoCache", func(t *testing.T) {
 		c := client.B().Get().Key("DoCache").Cache()
-		m.DoCacheFn = func(cmd Cacheable, ttl time.Duration) ValkeyResult {
+		m.DoCacheFunc = func(cmd Cacheable, ttl time.Duration) ValkeyResult {
 			if !reflect.DeepEqual(cmd.Commands(), c.Commands()) || ttl != 100 {
 				t.Fatalf("unexpected command %v, %v", cmd, ttl)
 			}
@@ -1415,7 +1415,7 @@ func TestSentinelClientDelegateRetry(t *testing.T) {
 				atomic.AddUint32(&retry, 1)
 				return &valkeyresults{s: []ValkeyResult{newErrResult(ErrClosing)}}
 			},
-			DoCacheFn: func(cmd Cacheable, ttl time.Duration) ValkeyResult {
+			DoCacheFunc: func(cmd Cacheable, ttl time.Duration) ValkeyResult {
 				atomic.AddUint32(&retry, 1)
 				return newErrResult(ErrClosing)
 			},
@@ -1434,7 +1434,7 @@ func TestSentinelClientDelegateRetry(t *testing.T) {
 			DoMultiFn: func(multi ...Completed) *valkeyresults {
 				return &valkeyresults{s: []ValkeyResult{{val: strmsg('+', "OK")}}}
 			},
-			DoCacheFn: func(cmd Cacheable, ttl time.Duration) ValkeyResult {
+			DoCacheFunc: func(cmd Cacheable, ttl time.Duration) ValkeyResult {
 				return ValkeyResult{val: strmsg('+', "OK")}
 			},
 			ReceiveFn: func(ctx context.Context, subscribe Completed, fn func(message PubSubMessage)) error {
@@ -2026,7 +2026,7 @@ func TestSentinelClientLoadingRetry(t *testing.T) {
 	t.Run("DoCache Retry on Loading", func(t *testing.T) {
 		client, _, m1 := setup()
 		attempts := 0
-		m1.DoCacheFn = func(cmd Cacheable, ttl time.Duration) ValkeyResult {
+		m1.DoCacheFunc = func(cmd Cacheable, ttl time.Duration) ValkeyResult {
 			attempts++
 			if attempts == 1 {
 				return newResult(strmsg('-', "LOADING Valkey is loading the dataset in memory"), nil)
@@ -2175,7 +2175,7 @@ func TestSentinelClientConnLifetime(t *testing.T) {
 	t.Run("DoCache ConnLifetime", func(t *testing.T) {
 		client, _, m := setup()
 		var attempts int64
-		m.DoCacheFn = func(cmd Cacheable, ttl time.Duration) ValkeyResult {
+		m.DoCacheFunc = func(cmd Cacheable, ttl time.Duration) ValkeyResult {
 			if atomic.AddInt64(&attempts, 1) == 1 {
 				return newErrResult(errConnExpired)
 			}
@@ -2614,7 +2614,7 @@ func TestSendToReplicasSentinelClientDelegate(t *testing.T) {
 						DoFn: func(cmd Completed) ValkeyResult {
 							return ValkeyResult{val: slicemsg('*', []ValkeyMessage{strmsg('+', "master")})}
 						},
-						DoCacheFn: func(cmd Cacheable, ttl time.Duration) ValkeyResult {
+						DoCacheFunc: func(cmd Cacheable, ttl time.Duration) ValkeyResult {
 							if !reflect.DeepEqual(cmd.Commands(), []string{"GET", "key"}) {
 								t.Fatalf("unexpected command %v", cmd)
 							}
@@ -2650,7 +2650,7 @@ func TestSendToReplicasSentinelClientDelegate(t *testing.T) {
 		defer client.Close()
 
 		c := client.B().Get().Key("key").Cache()
-		r.DoCacheFn = func(cmd Cacheable, ttl time.Duration) ValkeyResult {
+		r.DoCacheFunc = func(cmd Cacheable, ttl time.Duration) ValkeyResult {
 			if !reflect.DeepEqual(cmd.Commands(), c.Commands()) || ttl != 100 {
 				t.Fatalf("unexpected command %v, %v", cmd, ttl)
 			}
@@ -3144,7 +3144,7 @@ func TestReplicaOnlySentinelClientDelegate(t *testing.T) {
 		defer client.Close()
 
 		c := client.B().Get().Key("key").Cache()
-		r.DoCacheFn = func(cmd Cacheable, ttl time.Duration) ValkeyResult {
+		r.DoCacheFunc = func(cmd Cacheable, ttl time.Duration) ValkeyResult {
 			if !reflect.DeepEqual(cmd.Commands(), c.Commands()) || ttl != 100 {
 				t.Fatalf("unexpected command %v, %v", cmd, ttl)
 			}

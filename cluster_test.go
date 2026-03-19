@@ -3975,7 +3975,7 @@ func TestClusterClientErr(t *testing.T) {
 			DoMultiStreamFn: func(cmd ...Completed) MultiValkeyResultStream {
 				return MultiValkeyResultStream{e: v}
 			},
-			DoCacheFn: func(cmd Cacheable, ttl time.Duration) ValkeyResult {
+			DoCacheFunc: func(cmd Cacheable, ttl time.Duration) ValkeyResult {
 				return newErrResult(v)
 			},
 			DoMultiCacheFn: func(multi ...CacheableTTL) *valkeyresults {
@@ -5326,7 +5326,7 @@ func TestClusterClientErr(t *testing.T) {
 					DoFn: func(cmd Completed) ValkeyResult {
 						return slotsMultiResp
 					},
-					DoCacheFn: func(cmd Cacheable, ttl time.Duration) ValkeyResult {
+					DoCacheFunc: func(cmd Cacheable, ttl time.Duration) ValkeyResult {
 						if atomic.AddInt64(&count, 1) <= 3 {
 							return newResult(strmsg('-', "MOVED 0 :1"), nil)
 						}
@@ -5353,7 +5353,7 @@ func TestClusterClientErr(t *testing.T) {
 					DoFn: func(cmd Completed) ValkeyResult {
 						return slotsMultiResp
 					},
-					DoCacheFn: func(cmd Cacheable, ttl time.Duration) ValkeyResult {
+					DoCacheFunc: func(cmd Cacheable, ttl time.Duration) ValkeyResult {
 						if strings.Contains(dst, ":0") {
 							atomic.AddInt64(&count, 1)
 							return newResult(strmsg('-', "MOVED 0 :2"), nil)
@@ -5607,7 +5607,7 @@ func TestClusterClientErr(t *testing.T) {
 					DoFn: func(cmd Completed) ValkeyResult {
 						return slotsMultiResp
 					},
-					DoCacheFn: func(cmd Cacheable, ttl time.Duration) ValkeyResult {
+					DoCacheFunc: func(cmd Cacheable, ttl time.Duration) ValkeyResult {
 						return newResult(strmsg('-', "ASK 0 :1"), nil)
 					},
 					DoMultiFn: func(multi ...Completed) *valkeyresults {
@@ -5792,7 +5792,7 @@ func TestClusterClientErr(t *testing.T) {
 					DoFn: func(cmd Completed) ValkeyResult {
 						return slotsMultiResp
 					},
-					DoCacheFn: func(cmd Cacheable, ttl time.Duration) ValkeyResult {
+					DoCacheFunc: func(cmd Cacheable, ttl time.Duration) ValkeyResult {
 						if atomic.AddInt64(&count, 1) <= 3 {
 							return newResult(strmsg('-', "TRYAGAIN"), nil)
 						}
@@ -6369,7 +6369,7 @@ func TestClusterClientLoadingRetry(t *testing.T) {
 	t.Run("DoCache Retry on Loading", func(t *testing.T) {
 		client, m := setup()
 		attempts := 0
-		m.DoCacheFn = func(cmd Cacheable, ttl time.Duration) ValkeyResult {
+		m.DoCacheFunc = func(cmd Cacheable, ttl time.Duration) ValkeyResult {
 			attempts++
 			if attempts == 1 {
 				return newResult(strmsg('-', "LOADING Valkey is loading the dataset in memory"), nil)
@@ -6618,7 +6618,7 @@ func TestClusterClientMaxMovedRedirections(t *testing.T) {
 				}
 				return ValkeyResult{}
 			},
-			DoCacheFn: func(cmd Cacheable, ttl time.Duration) ValkeyResult {
+			DoCacheFunc: func(cmd Cacheable, ttl time.Duration) ValkeyResult {
 				// Always return MOVED to simulate infinite redirect loop
 				return newResult(strmsg('-', "MOVED 0 127.0.0.1:7001"), nil)
 			},
@@ -7078,7 +7078,7 @@ func TestClusterClientMaxMovedRedirections(t *testing.T) {
 				}
 				return ValkeyResult{}
 			},
-			DoCacheFn: func(cmd Cacheable, ttl time.Duration) ValkeyResult {
+			DoCacheFunc: func(cmd Cacheable, ttl time.Duration) ValkeyResult {
 				// Return ASK error
 				return newResult(strmsg('-', "ASK 0 127.0.0.1:7001"), nil)
 			},
@@ -7323,7 +7323,7 @@ func TestClusterClientCacheASKRetry(t *testing.T) {
 	t.Run("DoCache Retry on ASK", func(t *testing.T) {
 		client, m := setup()
 		attempts := 0
-		m.DoCacheFn = func(cmd Cacheable, ttl time.Duration) ValkeyResult {
+		m.DoCacheFunc = func(cmd Cacheable, ttl time.Duration) ValkeyResult {
 			return newResult(strmsg('-', "ASK 0 :0"), nil)
 		}
 		m.DoMultiFn = func(multi ...Completed) *valkeyresults {
@@ -8544,7 +8544,7 @@ func TestClusterClientConnLifetime(t *testing.T) {
 		client, m := setup()
 		var attempts int64
 		m.DoFn = func(cmd Completed) ValkeyResult { return slotsMultiResp }
-		m.DoCacheFn = func(cmd Cacheable, ttl time.Duration) ValkeyResult {
+		m.DoCacheFunc = func(cmd Cacheable, ttl time.Duration) ValkeyResult {
 			if strings.Join(cmd.Commands(), " ") == "CLUSTER SLOTS" {
 				return slotsMultiResp
 			}
@@ -8562,7 +8562,7 @@ func TestClusterClientConnLifetime(t *testing.T) {
 		client, m := setup()
 		var attempts int64
 		m.DoFn = func(cmd Completed) ValkeyResult { return slotsMultiResp }
-		m.DoCacheFn = func(cmd Cacheable, ttl time.Duration) ValkeyResult {
+		m.DoCacheFunc = func(cmd Cacheable, ttl time.Duration) ValkeyResult {
 			if strings.Join(cmd.Commands(), " ") == "CLUSTER SLOTS" {
 				return slotsMultiResp
 			}
@@ -8583,7 +8583,7 @@ func TestClusterClientConnLifetime(t *testing.T) {
 		client, m := setup()
 		var attempts int64
 		m.DoFn = func(cmd Completed) ValkeyResult { return slotsMultiResp }
-		m.DoCacheFn = func(cmd Cacheable, ttl time.Duration) ValkeyResult {
+		m.DoCacheFunc = func(cmd Cacheable, ttl time.Duration) ValkeyResult {
 			return newResult(strmsg('-', "ASK 0 :0"), nil)
 		}
 		m.DoMultiFn = func(multi ...Completed) *valkeyresults {

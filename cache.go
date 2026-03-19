@@ -6,6 +6,22 @@ import (
 	"time"
 )
 
+// CacheFn is a callback function that can be provided to DoCacheFn.
+// It is called with the ValkeyMessage when a cache miss occurs (i.e., the value is fetched from Valkey).
+// The returned value is stored alongside the cached ValkeyMessage and can be retrieved
+// via ValkeyResult.CacheExtra() on subsequent cache hits without invoking the callback again.
+// CacheFn must be fast and must not block, as it may be called while a cache lock is held.
+type CacheFn func(ValkeyMessage) (any, error)
+
+// cacheFnStore is an optional interface for CacheStore implementations that support CacheFn callbacks.
+// The built-in LRU cache implements this interface. Custom CacheStore implementations that do not
+// implement this interface will still work with DoCacheFn, but the callback will be invoked on every
+// cache hit (no caching of the callback result).
+type cacheFnStore interface {
+	SetFn(key, cmd string, fn CacheFn)
+	GetExtra(key, cmd string) any
+}
+
 // NewCacheStoreFn can be provided in ClientOption for using a custom CacheStore implementation
 type NewCacheStoreFn func(CacheStoreOption) CacheStore
 

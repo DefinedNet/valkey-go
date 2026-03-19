@@ -26,6 +26,7 @@ type singleconnect struct {
 type conn interface {
 	Do(ctx context.Context, cmd Completed) ValkeyResult
 	DoCache(ctx context.Context, cmd Cacheable, ttl time.Duration) ValkeyResult
+	DoCacheFn(ctx context.Context, cmd Cacheable, ttl time.Duration, fn CacheFn) ValkeyResult
 	DoMulti(ctx context.Context, multi ...Completed) *valkeyresults
 	DoMultiCache(ctx context.Context, multi ...CacheableTTL) *valkeyresults
 	Receive(ctx context.Context, subscribe Completed, fn func(message PubSubMessage)) error
@@ -312,6 +313,16 @@ func (m *mux) DoCache(ctx context.Context, cmd Cacheable, ttl time.Duration) Val
 	slot := cmd.Slot() & uint16(len(m.muxwires)-1)
 	wire := m.pipe(ctx, slot)
 	resp := wire.DoCache(ctx, cmd, ttl)
+	if isBroken(resp.NonValkeyError(), wire) {
+		m.muxwires[slot].wire.CompareAndSwap(wire, m.init)
+	}
+	return resp
+}
+
+func (m *mux) DoCacheFn(ctx context.Context, cmd Cacheable, ttl time.Duration, fn CacheFn) ValkeyResult {
+	slot := cmd.Slot() & uint16(len(m.muxwires)-1)
+	wire := m.pipe(ctx, slot)
+	resp := wire.DoCacheFn(ctx, cmd, ttl, fn)
 	if isBroken(resp.NonValkeyError(), wire) {
 		m.muxwires[slot].wire.CompareAndSwap(wire, m.init)
 	}

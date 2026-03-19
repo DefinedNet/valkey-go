@@ -157,6 +157,20 @@ func (mr *ClientMockRecorder) DoCache(arg0, arg1, arg2 any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DoCache", reflect.TypeOf((*Client)(nil).DoCache), arg0, arg1, arg2)
 }
 
+// DoCacheFn mocks base method.
+func (m *Client) DoCacheFn(arg0 context.Context, arg1 valkey.Cacheable, arg2 time.Duration, arg3 valkey.CacheFn) valkey.ValkeyResult {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DoCacheFn", arg0, arg1, arg2, arg3)
+	ret0, _ := ret[0].(valkey.ValkeyResult)
+	return ret0
+}
+
+// DoCacheFn indicates an expected call of DoCacheFn.
+func (mr *ClientMockRecorder) DoCacheFn(arg0, arg1, arg2, arg3 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DoCacheFn", reflect.TypeOf((*Client)(nil).DoCacheFn), arg0, arg1, arg2, arg3)
+}
+
 // DoMulti mocks base method.
 func (m *Client) DoMulti(arg0 context.Context, arg1 ...valkey.Completed) []valkey.ValkeyResult {
 	m.ctrl.T.Helper()

@@ -134,6 +134,10 @@ func newResult(val ValkeyMessage, err error) ValkeyResult {
 	return ValkeyResult{val: val, err: err}
 }
 
+func newResultWithExtra(val ValkeyMessage, err error, extra any) ValkeyResult {
+	return ValkeyResult{val: val, err: err, extra: extra}
+}
+
 func newErrResult(err error) ValkeyResult {
 	return ValkeyResult{err: err}
 }
@@ -141,8 +145,9 @@ func newErrResult(err error) ValkeyResult {
 // ValkeyResult is the return struct from Client.Do or Client.DoCache
 // it contains either a valkey response or an underlying error (ex. network timeout).
 type ValkeyResult struct {
-	err error
-	val ValkeyMessage
+	err   error
+	extra any
+	val   ValkeyMessage
 }
 
 // NonValkeyError can be used to check if there is an underlying error (ex. network timeout).
@@ -527,6 +532,13 @@ func (r ValkeyResult) ToAny() (v any, err error) {
 // IsCacheHit delegates to ValkeyMessage.IsCacheHit
 func (r ValkeyResult) IsCacheHit() bool {
 	return r.val.IsCacheHit()
+}
+
+// CacheExtra returns the value previously returned by the CacheFn callback passed to DoCacheFn.
+// On a cache hit, this returns the cached callback result without re-invoking the callback.
+// On a cache miss or if DoCacheFn was not used, this returns nil.
+func (r ValkeyResult) CacheExtra() any {
+	return r.extra
 }
 
 // CacheTTL delegates to ValkeyMessage.CacheTTL

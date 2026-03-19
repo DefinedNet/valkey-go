@@ -69,8 +69,9 @@ type Pipeliner interface {
 var _ Pipeliner = (*Pipeline)(nil)
 
 type proxyresult struct {
-	err error
-	val valkey.ValkeyMessage
+	err   error
+	extra any
+	val   valkey.ValkeyMessage
 }
 
 var placeholder = proxyresult{err: errors.New("the pipeline has not been executed")}

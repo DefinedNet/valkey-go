@@ -398,7 +398,7 @@ type client struct {
 	BFn            func() Builder
 	DoFn           func(ctx context.Context, cmd Completed) (resp ValkeyResult)
 	DoMultiFn      func(ctx context.Context, cmd ...Completed) (resp []ValkeyResult)
-	DoCacheFn      func(ctx context.Context, cmd Cacheable, ttl time.Duration) (resp ValkeyResult)
+	DoCacheFunc    func(ctx context.Context, cmd Cacheable, ttl time.Duration) (resp ValkeyResult)
 	DoMultiCacheFn func(ctx context.Context, cmd ...CacheableTTL) (resp []ValkeyResult)
 	DedicatedFn    func(fn func(DedicatedClient) error) (err error)
 	DedicateFn     func() (DedicatedClient, func())
@@ -447,10 +447,14 @@ func (c *client) DoMultiCache(ctx context.Context, cmd ...CacheableTTL) (resp []
 }
 
 func (c *client) DoCache(ctx context.Context, cmd Cacheable, ttl time.Duration) (resp ValkeyResult) {
-	if c.DoCacheFn != nil {
-		return c.DoCacheFn(ctx, cmd, ttl)
+	if c.DoCacheFunc != nil {
+		return c.DoCacheFunc(ctx, cmd, ttl)
 	}
 	return ValkeyResult{}
+}
+
+func (c *client) DoCacheFn(ctx context.Context, cmd Cacheable, ttl time.Duration, fn CacheFn) (resp ValkeyResult) {
+	return c.DoCache(ctx, cmd, ttl)
 }
 
 func (c *client) Dedicated(fn func(DedicatedClient) error) (err error) {

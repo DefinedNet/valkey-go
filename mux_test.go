@@ -633,7 +633,7 @@ func TestMuxDelegation(t *testing.T) {
 	t.Run("wire do cache", func(t *testing.T) {
 		m, checkClean := setupMux([]*mockWire{
 			{
-				DoCacheFn: func(cmd Cacheable, ttl time.Duration) ValkeyResult {
+				DoCacheFunc: func(cmd Cacheable, ttl time.Duration) ValkeyResult {
 					return newErrResult(context.DeadlineExceeded)
 				},
 				ErrorFn: func() error {
@@ -641,7 +641,7 @@ func TestMuxDelegation(t *testing.T) {
 				},
 			},
 			{
-				DoCacheFn: func(cmd Cacheable, ttl time.Duration) ValkeyResult {
+				DoCacheFunc: func(cmd Cacheable, ttl time.Duration) ValkeyResult {
 					return newResult(strmsg('+', "READONLY_COMMAND_RESPONSE"), nil)
 				},
 			},
@@ -1120,7 +1120,7 @@ func BenchmarkClientSideCaching(b *testing.B) {
 
 type mockWire struct {
 	DoFn            func(cmd Completed) ValkeyResult
-	DoCacheFn       func(cmd Cacheable, ttl time.Duration) ValkeyResult
+	DoCacheFunc     func(cmd Cacheable, ttl time.Duration) ValkeyResult
 	DoMultiFn       func(multi ...Completed) *valkeyresults
 	DoMultiCacheFn  func(multi ...CacheableTTL) *valkeyresults
 	ReceiveFn       func(ctx context.Context, subscribe Completed, fn func(message PubSubMessage)) error
@@ -1147,10 +1147,14 @@ func (m *mockWire) Do(ctx context.Context, cmd Completed) ValkeyResult {
 }
 
 func (m *mockWire) DoCache(ctx context.Context, cmd Cacheable, ttl time.Duration) ValkeyResult {
-	if m.DoCacheFn != nil {
-		return m.DoCacheFn(cmd, ttl)
+	if m.DoCacheFunc != nil {
+		return m.DoCacheFunc(cmd, ttl)
 	}
 	return ValkeyResult{}
+}
+
+func (m *mockWire) DoCacheFn(ctx context.Context, cmd Cacheable, ttl time.Duration, fn CacheFn) ValkeyResult {
+	return m.DoCache(ctx, cmd, ttl)
 }
 
 func (m *mockWire) DoMultiCache(ctx context.Context, multi ...CacheableTTL) *valkeyresults {

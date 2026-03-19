@@ -987,6 +987,62 @@ func (c *clusterClient) DoCache(ctx context.Context, cmd Cacheable, ttl time.Dur
 	return resp
 }
 
+func (c *clusterClient) doCacheFn(ctx context.Context, cmd Cacheable, ttl time.Duration, fn CacheFn) (resp ValkeyResult) {
+	attempts := 1
+	redirects := 0
+
+retry:
+	cc, err := c.pick(ctx, cmd.Slot(), c.toReplica(Completed(cmd)))
+	if err != nil {
+		return newErrResult(err)
+	}
+	resp = cc.DoCacheFn(ctx, cmd, ttl, fn)
+	if resp.NonValkeyError() == errConnExpired {
+		goto retry
+	}
+process:
+	switch addr, mode := c.shouldRefreshRetry(resp.Error(), ctx); mode {
+	case RedirectMove:
+		redirects++
+		if c.opt.ClusterOption.MaxMovedRedirections > 0 && redirects > c.opt.ClusterOption.MaxMovedRedirections {
+			return resp
+		}
+		ncc := c.redirectOrNew(addr, cc, cmd.Slot(), mode)
+	recover:
+		resp = ncc.DoCacheFn(ctx, cmd, ttl, fn)
+		if resp.NonValkeyError() == errConnExpired {
+			goto recover
+		}
+		goto process
+	case RedirectAsk:
+		redirects++
+		if c.opt.ClusterOption.MaxMovedRedirections > 0 && redirects > c.opt.ClusterOption.MaxMovedRedirections {
+			return resp
+		}
+		results := c.askingMultiCache(c.redirectOrNew(addr, cc, cmd.Slot(), mode), ctx, []CacheableTTL{CT(cmd, ttl)})
+		resp = results.s[0]
+		resultsp.Put(results)
+		goto process
+	case RedirectRetry:
+		if c.retry {
+			shouldRetry := c.retryHandler.WaitOrSkipRetry(ctx, attempts, Completed(cmd), resp.Error())
+			if shouldRetry {
+				attempts++
+				goto retry
+			}
+		}
+	}
+	return resp
+}
+
+func (c *clusterClient) DoCacheFn(ctx context.Context, cmd Cacheable, ttl time.Duration, fn CacheFn) (resp ValkeyResult) {
+	resp = c.doCacheFn(ctx, cmd, ttl, fn)
+	if err := resp.NonValkeyError(); err == nil || err == ErrDoCacheAborted {
+		cmds.PutCacheable(cmd)
+	}
+	return resp
+}
+
 func (c *clusterClient) askingMulti(cc conn, ctx context.Context, multi []Completed) *valkeyresults {
 	var inTx bool
 	commands := make([]Completed, 0, len(multi)*2)

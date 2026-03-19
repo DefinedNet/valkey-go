@@ -16,7 +16,7 @@ import (
 
 type mockConn struct {
 	DoFn            func(cmd Completed) ValkeyResult
-	DoCacheFn       func(cmd Cacheable, ttl time.Duration) ValkeyResult
+	DoCacheFunc     func(cmd Cacheable, ttl time.Duration) ValkeyResult
 	DoMultiFn       func(multi ...Completed) *valkeyresults
 	DoMultiCacheFn  func(multi ...CacheableTTL) *valkeyresults
 	ReceiveFn       func(ctx context.Context, subscribe Completed, fn func(message PubSubMessage)) error
@@ -78,10 +78,14 @@ func (m *mockConn) DoCache(ctx context.Context, cmd Cacheable, ttl time.Duration
 	if fn := m.DoCacheOverride[strings.Join(cmd.Commands(), " ")]; fn != nil {
 		return fn(cmd, ttl)
 	}
-	if m.DoCacheFn != nil {
-		return m.DoCacheFn(cmd, ttl)
+	if m.DoCacheFunc != nil {
+		return m.DoCacheFunc(cmd, ttl)
 	}
 	return ValkeyResult{}
+}
+
+func (m *mockConn) DoCacheFn(ctx context.Context, cmd Cacheable, ttl time.Duration, fn CacheFn) ValkeyResult {
+	return m.DoCache(ctx, cmd, ttl)
 }
 
 func (m *mockConn) DoMultiCache(ctx context.Context, multi ...CacheableTTL) *valkeyresults {
@@ -328,7 +332,7 @@ func TestSingleClient(t *testing.T) {
 
 	t.Run("Delegate DoCache", func(t *testing.T) {
 		c := client.B().Get().Key("DoCache").Cache()
-		m.DoCacheFn = func(cmd Cacheable, ttl time.Duration) ValkeyResult {
+		m.DoCacheFunc = func(cmd Cacheable, ttl time.Duration) ValkeyResult {
 			if !reflect.DeepEqual(cmd.Commands(), c.Commands()) || ttl != 100 {
 				t.Fatalf("unexpected command %v, %v", cmd, ttl)
 			}
@@ -856,7 +860,7 @@ func SetupClientRetry(t *testing.T, fn func(mock *mockConn) Client) {
 
 	t.Run("Delegate DoCache Retry", func(t *testing.T) {
 		c, m := setup()
-		m.DoCacheFn = makeDoCacheFn(
+		m.DoCacheFunc = makeDoCacheFn(
 			newErrResult(ErrClosing),
 			newResult(strmsg('+', "Do"), nil),
 		)
@@ -867,7 +871,7 @@ func SetupClientRetry(t *testing.T, fn func(mock *mockConn) Client) {
 
 	t.Run("Delegate DoCache NoRetry - closed", func(t *testing.T) {
 		c, m := setup()
-		m.DoCacheFn = makeDoCacheFn(newErrResult(ErrClosing))
+		m.DoCacheFunc = makeDoCacheFn(newErrResult(ErrClosing))
 		c.Close()
 		if v, err := c.DoCache(context.Background(), c.B().Get().Key("Do").Cache(), 0).ToString(); err != ErrClosing {
 			t.Fatalf("unexpected response %v %v", v, err)
@@ -876,7 +880,7 @@ func SetupClientRetry(t *testing.T, fn func(mock *mockConn) Client) {
 
 	t.Run("Delegate DoCache ReadOnly NoRetry - ctx done", func(t *testing.T) {
 		c, m := setup()
-		m.DoCacheFn = makeDoCacheFn(newErrResult(ErrClosing))
+		m.DoCacheFunc = makeDoCacheFn(newErrResult(ErrClosing))
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
 		if v, err := c.DoCache(ctx, c.B().Get().Key("Do").Cache(), 0).ToString(); err != ErrClosing {
@@ -907,7 +911,7 @@ func SetupClientRetry(t *testing.T, fn func(mock *mockConn) Client) {
 				},
 			}
 		}
-		m.DoCacheFn = makeDoCacheFn(
+		m.DoCacheFunc = makeDoCacheFn(
 			newErrResult(ErrClosing),
 			newResult(strmsg('+', "Do"), nil),
 		)
@@ -1394,7 +1398,7 @@ func TestSingleClientLoadingRetry(t *testing.T) {
 	t.Run("DoCache Retry on Loading", func(t *testing.T) {
 		client, m := setup()
 		attempts := 0
-		m.DoCacheFn = func(cmd Cacheable, ttl time.Duration) ValkeyResult {
+		m.DoCacheFunc = func(cmd Cacheable, ttl time.Duration) ValkeyResult {
 			attempts++
 			if attempts == 1 {
 				return newResult(strmsg('-', "LOADING Valkey is loading the dataset in memory"), nil)

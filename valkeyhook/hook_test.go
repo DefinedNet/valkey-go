@@ -26,6 +26,10 @@ func (h *hook) DoCache(client valkey.Client, ctx context.Context, cmd valkey.Cac
 	return client.DoCache(ctx, cmd, ttl)
 }
 
+func (h *hook) DoCacheFn(client valkey.Client, ctx context.Context, cmd valkey.Cacheable, ttl time.Duration, fn valkey.CacheFn) (resp valkey.ValkeyResult) {
+	return client.DoCacheFn(ctx, cmd, ttl, fn)
+}
+
 func (h *hook) DoMultiCache(client valkey.Client, ctx context.Context, multi ...valkey.CacheableTTL) (resps []valkey.ValkeyResult) {
 	return client.DoMultiCache(ctx, multi...)
 }
@@ -56,6 +60,10 @@ func (w *wronghook) DoMulti(client valkey.Client, ctx context.Context, multi ...
 }
 
 func (w *wronghook) DoCache(client valkey.Client, ctx context.Context, cmd valkey.Cacheable, ttl time.Duration) (resp valkey.ValkeyResult) {
+	panic("implement me")
+}
+
+func (w *wronghook) DoCacheFn(client valkey.Client, ctx context.Context, cmd valkey.Cacheable, ttl time.Duration, fn valkey.CacheFn) (resp valkey.ValkeyResult) {
 	panic("implement me")
 }
 

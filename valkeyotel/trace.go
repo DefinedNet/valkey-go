@@ -289,6 +289,21 @@ func (o *otelclient) DoCache(ctx context.Context, cmd valkey.Cacheable, ttl time
 	return
 }
 
+func (o *otelclient) DoCacheFn(ctx context.Context, cmd valkey.Cacheable, ttl time.Duration, fn valkey.CacheFn) (resp valkey.ValkeyResult) {
+	op := first(cmd.Commands())
+	defer o.recordDuration(ctx, op, time.Now())
+	ctx, span := o.start(ctx, op, sum(cmd.Commands()))
+	if o.dbStmtFunc != nil {
+		span.SetAttributes(dbstmt.String(o.dbStmtFunc(cmd.Commands())))
+	}
+
+	resp = o.client.DoCacheFn(ctx, cmd, ttl, fn)
+	o.recordCacheHitMiss(ctx, resp)
+	o.end(span, resp.Error())
+	o.recordError(ctx, op, resp.Error())
+	return
+}
+
 func (o *otelclient) DoMultiCache(ctx context.Context, multi ...valkey.CacheableTTL) (resps []valkey.ValkeyResult) {
 	op := multiCacheableFirst(multi)
 	defer o.recordDuration(ctx, op, time.Now())

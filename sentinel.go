@@ -180,6 +180,28 @@ retry:
 	return resp
 }
 
+func (c *sentinelClient) DoCacheFn(ctx context.Context, cmd Cacheable, ttl time.Duration, fn CacheFn) (resp ValkeyResult) {
+	attempts := 1
+retry:
+	cc := c.pick(Completed(cmd))
+	resp = cc.DoCacheFn(ctx, cmd, ttl, fn)
+	if err := resp.Error(); err != nil {
+		if err == errConnExpired {
+			goto retry
+		}
+		if c.retry && c.isRetryable(err, ctx) {
+			if c.retryHandler.WaitOrSkipRetry(ctx, attempts, Completed(cmd), err) {
+				attempts++
+				goto retry
+			}
+		}
+	}
+	if err := resp.NonValkeyError(); err == nil || err == ErrDoCacheAborted {
+		cmds.PutCacheable(cmd)
+	}
+	return resp
+}
+
 func (c *sentinelClient) DoMultiCache(ctx context.Context, multi ...CacheableTTL) []ValkeyResult {
 	if len(multi) == 0 {
 		return nil

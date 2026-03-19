@@ -44,6 +44,7 @@ func isUnsubReply(msg *ValkeyMessage) bool {
 type wire interface {
 	Do(ctx context.Context, cmd Completed) ValkeyResult
 	DoCache(ctx context.Context, cmd Cacheable, ttl time.Duration) ValkeyResult
+	DoCacheFn(ctx context.Context, cmd Cacheable, ttl time.Duration, fn CacheFn) ValkeyResult
 	DoMulti(ctx context.Context, multi ...Completed) *valkeyresults
 	DoMultiCache(ctx context.Context, multi ...CacheableTTL) *valkeyresults
 	Receive(ctx context.Context, subscribe Completed, fn func(message PubSubMessage)) error
@@ -1441,6 +1442,85 @@ func (p *pipe) DoCache(ctx context.Context, cmd Cacheable, ttl time.Duration) Va
 		return newErrResult(err)
 	}
 	return newResult(exec[1], nil)
+}
+
+func (p *pipe) DoCacheFn(ctx context.Context, cmd Cacheable, ttl time.Duration, fn CacheFn) ValkeyResult {
+	if p.cache == nil {
+		resp := p.Do(ctx, Completed(cmd))
+		if fn != nil && resp.err == nil && resp.val.Error() == nil {
+			extra, err := fn(resp.val)
+			if err != nil {
+				return newErrResult(err)
+			}
+			return newResultWithExtra(resp.val, nil, extra)
+		}
+		return resp
+	}
+
+	cmds.CacheableCS(cmd).Verify()
+
+	if cmd.IsMGet() {
+		return p.doCacheMGet(ctx, cmd, ttl)
+	}
+	ck, cc := cmds.CacheKey(cmd)
+	now := time.Now()
+
+	cfs, hasFnSupport := p.cache.(cacheFnStore)
+
+	if v, entry := p.cache.Flight(ck, cc, ttl, now); v.typ != 0 {
+		// Cache hit
+		var extra any
+		if hasFnSupport {
+			extra = cfs.GetExtra(ck, cc)
+		}
+		return newResultWithExtra(v, nil, extra)
+	} else if entry != nil {
+		// Waiting on in-flight request
+		msg, err := entry.Wait(ctx)
+		if err != nil {
+			return newErrResult(err)
+		}
+		var extra any
+		if hasFnSupport {
+			extra = cfs.GetExtra(ck, cc)
+		}
+		return newResultWithExtra(msg, nil, extra)
+	}
+
+	// Cache miss - store fn on the pending entry before sending request
+	if hasFnSupport && fn != nil {
+		cfs.SetFn(ck, cc, fn)
+	}
+
+	resp := p.DoMulti(
+		ctx,
+		p.optInCmd(),
+		cmds.MultiCmd,
+		cmds.NewCompleted([]string{"PTTL", ck}),
+		Completed(cmd),
+		cmds.ExecCmd,
+	)
+	defer resultsp.Put(resp)
+	exec, err := resp.s[4].ToArray()
+	if err != nil {
+		if _, ok := err.(*ValkeyError); ok {
+			err = ErrDoCacheAborted
+			if preErr := resp.s[3].Error(); preErr != nil {
+				if _, ok := preErr.(*ValkeyError); ok {
+					err = preErr
+				}
+			}
+		}
+		p.cache.Cancel(ck, cc, err)
+		return newErrResult(err)
+	}
+
+	// By now, Update was called in background loop, which invoked fn and stored extra
+	var extra any
+	if hasFnSupport {
+		extra = cfs.GetExtra(ck, cc)
+	}
+	return newResultWithExtra(exec[1], nil, extra)
 }
 
 func (p *pipe) doCacheMGet(ctx context.Context, cmd Cacheable, ttl time.Duration) ValkeyResult {

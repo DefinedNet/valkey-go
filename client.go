@@ -206,6 +206,27 @@ retry:
 	return resp
 }
 
+func (c *singleClient) DoCacheFn(ctx context.Context, cmd Cacheable, ttl time.Duration, fn CacheFn) (resp ValkeyResult) {
+	attempts := 1
+retry:
+	resp = c.conn.DoCacheFn(ctx, cmd, ttl, fn)
+	if err := resp.Error(); err != nil {
+		if err == errConnExpired {
+			goto retry
+		}
+		if c.retry && c.isRetryable(err, ctx) {
+			if c.retryHandler.WaitOrSkipRetry(ctx, attempts, Completed(cmd), err) {
+				attempts++
+				goto retry
+			}
+		}
+	}
+	if err := resp.NonValkeyError(); err == nil || err == ErrDoCacheAborted {
+		cmds.PutCacheable(cmd)
+	}
+	return resp
+}
+
 func (c *singleClient) Receive(ctx context.Context, subscribe Completed, fn func(msg PubSubMessage)) (err error) {
 	attempts := 1
 retry:

@@ -69,7 +69,7 @@ func TestNewStandaloneClientDelegation(t *testing.T) {
 		DoMultiFn: func(multi ...Completed) *valkeyresults {
 			return &valkeyresults{s: []ValkeyResult{newErrResult(errors.New("primary"))}}
 		},
-		DoCacheFn: func(cmd Cacheable, ttl time.Duration) ValkeyResult {
+		DoCacheFunc: func(cmd Cacheable, ttl time.Duration) ValkeyResult {
 			return newErrResult(errors.New("primary"))
 		},
 		DoMultiCacheFn: func(multi ...CacheableTTL) *valkeyresults {
@@ -312,14 +312,14 @@ func TestStandaloneDoCacheRedirectHandling(t *testing.T) {
 
 	// Mock primary connection that returns redirect
 	primaryConn := &mockConn{
-		DoCacheFn: func(cmd Cacheable, ttl time.Duration) ValkeyResult {
+		DoCacheFunc: func(cmd Cacheable, ttl time.Duration) ValkeyResult {
 			return newErrResult(&redirectErr)
 		},
 	}
 
 	// Mock redirect target connection that returns success
 	redirectConn := &mockConn{
-		DoCacheFn: func(cmd Cacheable, ttl time.Duration) ValkeyResult {
+		DoCacheFunc: func(cmd Cacheable, ttl time.Duration) ValkeyResult {
 			return ValkeyResult{val: strmsg('+', "OK")}
 		},
 	}
@@ -412,7 +412,7 @@ func TestStandaloneDoCacheRedirectDisabled(t *testing.T) {
 
 	// Mock primary connection that returns redirect
 	primaryConn := &mockConn{
-		DoCacheFn: func(cmd Cacheable, ttl time.Duration) ValkeyResult {
+		DoCacheFunc: func(cmd Cacheable, ttl time.Duration) ValkeyResult {
 			return newErrResult(&redirectErr)
 		},
 	}

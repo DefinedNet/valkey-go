@@ -15,6 +15,7 @@ type Hook interface {
 	Do(client valkey.Client, ctx context.Context, cmd valkey.Completed) (resp valkey.ValkeyResult)
 	DoMulti(client valkey.Client, ctx context.Context, multi ...valkey.Completed) (resps []valkey.ValkeyResult)
 	DoCache(client valkey.Client, ctx context.Context, cmd valkey.Cacheable, ttl time.Duration) (resp valkey.ValkeyResult)
+	DoCacheFn(client valkey.Client, ctx context.Context, cmd valkey.Cacheable, ttl time.Duration, fn valkey.CacheFn) (resp valkey.ValkeyResult)
 	DoMultiCache(client valkey.Client, ctx context.Context, multi ...valkey.CacheableTTL) (resps []valkey.ValkeyResult)
 	Receive(client valkey.Client, ctx context.Context, subscribe valkey.Completed, fn func(msg valkey.PubSubMessage)) (err error)
 	DoStream(client valkey.Client, ctx context.Context, cmd valkey.Completed) valkey.ValkeyResultStream
@@ -45,6 +46,10 @@ func (c *hookclient) DoMulti(ctx context.Context, multi ...valkey.Completed) (re
 
 func (c *hookclient) DoCache(ctx context.Context, cmd valkey.Cacheable, ttl time.Duration) (resp valkey.ValkeyResult) {
 	return c.hook.DoCache(c.client, ctx, cmd, ttl)
+}
+
+func (c *hookclient) DoCacheFn(ctx context.Context, cmd valkey.Cacheable, ttl time.Duration, fn valkey.CacheFn) (resp valkey.ValkeyResult) {
+	return c.hook.DoCacheFn(c.client, ctx, cmd, ttl, fn)
 }
 
 func (c *hookclient) DoMultiCache(ctx context.Context, multi ...valkey.CacheableTTL) (resps []valkey.ValkeyResult) {
@@ -131,6 +136,10 @@ func (e *extended) DoCache(ctx context.Context, cmd valkey.Cacheable, ttl time.D
 	panic("DoCache() is not allowed with valkey.DedicatedClient")
 }
 
+func (e *extended) DoCacheFn(ctx context.Context, cmd valkey.Cacheable, ttl time.Duration, fn valkey.CacheFn) (resp valkey.ValkeyResult) {
+	panic("DoCacheFn() is not allowed with valkey.DedicatedClient")
+}
+
 func (e *extended) DoMultiCache(ctx context.Context, multi ...valkey.CacheableTTL) (resp []valkey.ValkeyResult) {
 	panic("DoMultiCache() is not allowed with valkey.DedicatedClient")
 }
@@ -159,8 +168,9 @@ func (e *extended) Mode() valkey.ClientMode {
 }
 
 type result struct {
-	err error
-	val valkey.ValkeyMessage
+	err   error
+	extra any
+	val   valkey.ValkeyMessage
 }
 
 func NewErrorResult(err error) valkey.ValkeyResult {

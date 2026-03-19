@@ -165,8 +165,9 @@ func strmsg(typ byte, value string) message {
 }
 
 type result struct {
-	err error
-	val valkey.ValkeyMessage
+	err   error
+	extra any
+	val   valkey.ValkeyMessage
 }
 
 type pool struct {

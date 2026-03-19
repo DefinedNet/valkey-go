@@ -233,6 +233,30 @@ retry:
 	return
 }
 
+func (s *standalone) DoCacheFn(ctx context.Context, cmd Cacheable, ttl time.Duration, fn CacheFn) (resp ValkeyResult) {
+	attempts := 1
+
+	if s.enableRedirect {
+		cmd = cmd.Pin()
+	}
+
+retry:
+	resp = s.primary.Load().DoCacheFn(ctx, cmd, ttl, fn)
+
+	if s.enableRedirect {
+		if err, ok := s.handleRedirect(ctx, resp.Error()); ok {
+			if err == nil || s.retryer.WaitOrSkipRetry(ctx, attempts, Completed(cmd), resp.Error()) {
+				attempts++
+				goto retry
+			}
+		}
+		if resp.NonValkeyError() == nil {
+			cmds.PutCacheableForce(cmd)
+		}
+	}
+	return
+}
+
 func (s *standalone) DoMultiCache(ctx context.Context, multi ...CacheableTTL) (resp []ValkeyResult) {
 	attempts := 1
 

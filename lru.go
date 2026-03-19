@@ -24,12 +24,14 @@ const (
 )
 
 type cacheEntry struct {
-	err  error
-	ch   chan struct{}
-	kc   *keyCache
-	cmd  string
-	val  ValkeyMessage
-	size int
+	err   error
+	ch    chan struct{}
+	kc    *keyCache
+	cmd   string
+	val   ValkeyMessage
+	extra any
+	fn    CacheFn
+	size  int
 }
 
 func (e *cacheEntry) Wait(ctx context.Context) (ValkeyMessage, error) {
@@ -232,6 +234,12 @@ func (c *lru) Update(key, cmd string, value ValkeyMessage) (pxat int64) {
 					value.setExpireAt(pxat)
 				}
 				e.val = value
+				if e.fn != nil {
+					if extra, err := e.fn(value); err == nil {
+						e.extra = extra
+					}
+					e.fn = nil
+				}
 				e.size = entryBaseSize + 2*(len(key)+len(cmd)) + value.approximateSize()
 				c.size += e.size
 				ch = e.ch
@@ -277,6 +285,27 @@ func (c *lru) Cancel(key, cmd string, err error) {
 	if ch != nil {
 		close(ch)
 	}
+}
+
+func (c *lru) SetFn(key, cmd string, fn CacheFn) {
+	c.mu.Lock()
+	if kc, ok := c.store[key]; ok {
+		if ele := kc.cache[cmd]; ele != nil {
+			ele.Value.(*cacheEntry).fn = fn
+		}
+	}
+	c.mu.Unlock()
+}
+
+func (c *lru) GetExtra(key, cmd string) (extra any) {
+	c.mu.RLock()
+	if kc, ok := c.store[key]; ok {
+		if ele := kc.cache[cmd]; ele != nil {
+			extra = ele.Value.(*cacheEntry).extra
+		}
+	}
+	c.mu.RUnlock()
+	return
 }
 
 func (c *lru) GetTTL(key, cmd string) (ttl time.Duration) {
