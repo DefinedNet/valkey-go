@@ -10,7 +10,8 @@ import (
 // It is called with the ValkeyMessage when a cache miss occurs (i.e., the value is fetched from Valkey).
 // The returned value is stored alongside the cached ValkeyMessage and can be retrieved
 // via ValkeyResult.CacheExtra() on subsequent cache hits without invoking the callback again.
-// CacheFn must be fast and must not block, as it may be called while a cache lock is held.
+// CacheFn is called outside the cache lock. If multiple goroutines trigger a cache miss for the same
+// key concurrently, CacheFn may be called more than once; either result may win atomically.
 type CacheFn func(ValkeyMessage) (any, error)
 
 // cacheFnStore is an optional interface for CacheStore implementations that support CacheFn callbacks.
@@ -18,7 +19,7 @@ type CacheFn func(ValkeyMessage) (any, error)
 // implement this interface will still work with DoCacheFn, but the callback will be invoked on every
 // cache hit (no caching of the callback result).
 type cacheFnStore interface {
-	SetFn(key, cmd string, fn CacheFn)
+	SetExtra(key, cmd string, extra any)
 	GetExtra(key, cmd string) any
 }
 

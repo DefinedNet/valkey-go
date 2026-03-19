@@ -363,7 +363,8 @@ type Client interface {
 	// If the callback returns a nil error, the associated value is cached alongside the ValkeyMessage.
 	// On subsequent cache hits, the callback is not invoked, and the cached value is available
 	// via ValkeyResult.CacheExtra().
-	// The fn must be fast and must not block, as it may be called while a cache lock is held.
+	// The callback is invoked outside the cache lock. If multiple goroutines trigger a miss for
+	// the same key concurrently, the callback may be called more than once; either result may win.
 	// The cmd parameter is recycled after passing into DoCacheFn() and should not be reused.
 	DoCacheFn(ctx context.Context, cmd Cacheable, ttl time.Duration, fn CacheFn) (resp ValkeyResult)
 

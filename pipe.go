@@ -1468,30 +1468,47 @@ func (p *pipe) DoCacheFn(ctx context.Context, cmd Cacheable, ttl time.Duration, 
 	cfs, hasFnSupport := p.cache.(cacheFnStore)
 
 	if v, entry := p.cache.Flight(ck, cc, ttl, now); v.typ != 0 {
-		// Cache hit
-		var extra any
+		// Cache hit — check for previously stored extra
 		if hasFnSupport {
-			extra = cfs.GetExtra(ck, cc)
+			if extra := cfs.GetExtra(ck, cc); extra != nil {
+				return newResultWithExtra(v, nil, extra)
+			}
 		}
-		return newResultWithExtra(v, nil, extra)
+		// No stored extra — invoke fn and store the result
+		if fn != nil {
+			if extra, err := fn(v); err != nil {
+				return newErrResult(err)
+			} else if hasFnSupport && extra != nil {
+				cfs.SetExtra(ck, cc, extra)
+				return newResultWithExtra(v, nil, extra)
+			}
+		}
+		return newResult(v, nil)
 	} else if entry != nil {
 		// Waiting on in-flight request
 		msg, err := entry.Wait(ctx)
 		if err != nil {
 			return newErrResult(err)
 		}
-		var extra any
+		// Check for extra stored by another goroutine
 		if hasFnSupport {
-			extra = cfs.GetExtra(ck, cc)
+			if extra := cfs.GetExtra(ck, cc); extra != nil {
+				return newResultWithExtra(msg, nil, extra)
+			}
 		}
-		return newResultWithExtra(msg, nil, extra)
+		// Invoke fn outside the lock and store result
+		if fn != nil {
+			if extra, err := fn(msg); err != nil {
+				return newErrResult(err)
+			} else if hasFnSupport && extra != nil {
+				cfs.SetExtra(ck, cc, extra)
+				return newResultWithExtra(msg, nil, extra)
+			}
+		}
+		return newResult(msg, nil)
 	}
 
-	// Cache miss - store fn on the pending entry before sending request
-	if hasFnSupport && fn != nil {
-		cfs.SetFn(ck, cc, fn)
-	}
-
+	// Cache miss — send to Valkey
 	resp := p.DoMulti(
 		ctx,
 		p.optInCmd(),
@@ -1515,12 +1532,16 @@ func (p *pipe) DoCacheFn(ctx context.Context, cmd Cacheable, ttl time.Duration, 
 		return newErrResult(err)
 	}
 
-	// By now, Update was called in background loop, which invoked fn and stored extra
-	var extra any
-	if hasFnSupport {
-		extra = cfs.GetExtra(ck, cc)
+	// Invoke fn outside the lock and store result
+	if fn != nil {
+		if extra, fnErr := fn(exec[1]); fnErr != nil {
+			return newErrResult(fnErr)
+		} else if hasFnSupport && extra != nil {
+			cfs.SetExtra(ck, cc, extra)
+			return newResultWithExtra(exec[1], nil, extra)
+		}
 	}
-	return newResultWithExtra(exec[1], nil, extra)
+	return newResult(exec[1], nil)
 }
 
 func (p *pipe) doCacheMGet(ctx context.Context, cmd Cacheable, ttl time.Duration) ValkeyResult {

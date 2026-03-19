@@ -28,9 +28,8 @@ type cacheEntry struct {
 	ch    chan struct{}
 	kc    *keyCache
 	cmd   string
+	extra atomic.Value
 	val   ValkeyMessage
-	extra any
-	fn    CacheFn
 	size  int
 }
 
@@ -234,12 +233,6 @@ func (c *lru) Update(key, cmd string, value ValkeyMessage) (pxat int64) {
 					value.setExpireAt(pxat)
 				}
 				e.val = value
-				if e.fn != nil {
-					if extra, err := e.fn(value); err == nil {
-						e.extra = extra
-					}
-					e.fn = nil
-				}
 				e.size = entryBaseSize + 2*(len(key)+len(cmd)) + value.approximateSize()
 				c.size += e.size
 				ch = e.ch
@@ -287,21 +280,21 @@ func (c *lru) Cancel(key, cmd string, err error) {
 	}
 }
 
-func (c *lru) SetFn(key, cmd string, fn CacheFn) {
-	c.mu.Lock()
+func (c *lru) SetExtra(key, cmd string, extra any) {
+	c.mu.RLock()
 	if kc, ok := c.store[key]; ok {
 		if ele := kc.cache[cmd]; ele != nil {
-			ele.Value.(*cacheEntry).fn = fn
+			ele.Value.(*cacheEntry).extra.Store(extra)
 		}
 	}
-	c.mu.Unlock()
+	c.mu.RUnlock()
 }
 
 func (c *lru) GetExtra(key, cmd string) (extra any) {
 	c.mu.RLock()
 	if kc, ok := c.store[key]; ok {
 		if ele := kc.cache[cmd]; ele != nil {
-			extra = ele.Value.(*cacheEntry).extra
+			extra = ele.Value.(*cacheEntry).extra.Load()
 		}
 	}
 	c.mu.RUnlock()
