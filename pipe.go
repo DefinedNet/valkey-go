@@ -1448,11 +1448,9 @@ func (p *pipe) DoCacheFn(ctx context.Context, cmd Cacheable, ttl time.Duration, 
 	if p.cache == nil {
 		resp := p.Do(ctx, Completed(cmd))
 		if fn != nil && resp.err == nil && resp.val.Error() == nil {
-			extra, err := fn(resp.val)
-			if err != nil {
-				return newErrResult(err)
+			if extra := fn(resp.val); extra != nil {
+				return newResultWithExtra(resp.val, nil, extra)
 			}
-			return newResultWithExtra(resp.val, nil, extra)
 		}
 		return resp
 	}
@@ -1476,10 +1474,10 @@ func (p *pipe) DoCacheFn(ctx context.Context, cmd Cacheable, ttl time.Duration, 
 		}
 		// No stored extra — invoke fn and store the result
 		if fn != nil {
-			if extra, err := fn(v); err != nil {
-				return newErrResult(err)
-			} else if hasFnSupport && extra != nil {
-				cfs.SetExtra(ck, cc, extra)
+			if extra := fn(v); extra != nil {
+				if hasFnSupport {
+					cfs.SetExtra(ck, cc, extra)
+				}
 				return newResultWithExtra(v, nil, extra)
 			}
 		}
@@ -1498,10 +1496,10 @@ func (p *pipe) DoCacheFn(ctx context.Context, cmd Cacheable, ttl time.Duration, 
 		}
 		// Invoke fn outside the lock and store result
 		if fn != nil {
-			if extra, err := fn(msg); err != nil {
-				return newErrResult(err)
-			} else if hasFnSupport && extra != nil {
-				cfs.SetExtra(ck, cc, extra)
+			if extra := fn(msg); extra != nil {
+				if hasFnSupport {
+					cfs.SetExtra(ck, cc, extra)
+				}
 				return newResultWithExtra(msg, nil, extra)
 			}
 		}
@@ -1534,10 +1532,10 @@ func (p *pipe) DoCacheFn(ctx context.Context, cmd Cacheable, ttl time.Duration, 
 
 	// Invoke fn outside the lock and store result
 	if fn != nil {
-		if extra, fnErr := fn(exec[1]); fnErr != nil {
-			return newErrResult(fnErr)
-		} else if hasFnSupport && extra != nil {
-			cfs.SetExtra(ck, cc, extra)
+		if extra := fn(exec[1]); extra != nil {
+			if hasFnSupport {
+				cfs.SetExtra(ck, cc, extra)
+			}
 			return newResultWithExtra(exec[1], nil, extra)
 		}
 	}

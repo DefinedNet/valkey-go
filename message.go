@@ -537,6 +537,7 @@ func (r ValkeyResult) IsCacheHit() bool {
 // CacheExtra returns the value previously returned by the CacheFn callback passed to DoCacheFn.
 // On a cache hit, this returns the cached callback result without re-invoking the callback.
 // On a cache miss or if DoCacheFn was not used, this returns nil.
+// The returned value may be an unmarshalled object or an error, depending on the CacheFn implementation.
 func (r ValkeyResult) CacheExtra() any {
 	return r.extra
 }

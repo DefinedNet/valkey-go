@@ -12,7 +12,9 @@ import (
 // via ValkeyResult.CacheExtra() on subsequent cache hits without invoking the callback again.
 // CacheFn is called outside the cache lock. If multiple goroutines trigger a cache miss for the same
 // key concurrently, CacheFn may be called more than once; either result may win atomically.
-type CacheFn func(ValkeyMessage) (any, error)
+// Implementers are encouraged to return either an unmarshalled value or an error as the single
+// return value; the caller can type-assert to distinguish the two cases.
+type CacheFn func(ValkeyMessage) any
 
 // cacheFnStore is an optional interface for CacheStore implementations that support CacheFn callbacks.
 // The built-in LRU cache implements this interface. Custom CacheStore implementations that do not

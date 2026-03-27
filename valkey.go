@@ -359,10 +359,10 @@ type Client interface {
 
 	// DoCacheFn is similar to DoCache, but accepts a CacheFn callback.
 	// When the value is fetched from Valkey (cache miss), the callback is invoked with the ValkeyMessage.
-	// If the callback returns a non-nil error, that error is propagated to the caller.
-	// If the callback returns a nil error, the associated value is cached alongside the ValkeyMessage.
-	// On subsequent cache hits, the callback is not invoked, and the cached value is available
-	// via ValkeyResult.CacheExtra().
+	// The returned value is cached alongside the ValkeyMessage and available via ValkeyResult.CacheExtra()
+	// on subsequent cache hits without re-invoking the callback.
+	// Implementers are encouraged to return either an unmarshalled value or an error as the single
+	// return value; the caller can type-assert to distinguish the two cases.
 	// The callback is invoked outside the cache lock. If multiple goroutines trigger a miss for
 	// the same key concurrently, the callback may be called more than once; either result may win.
 	// The cmd parameter is recycled after passing into DoCacheFn() and should not be reused.
