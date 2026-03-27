@@ -233,6 +233,7 @@ func (c *lru) Update(key, cmd string, value ValkeyMessage) (pxat int64) {
 					value.setExpireAt(pxat)
 				}
 				e.val = value
+				//todo set extra here?
 				e.size = entryBaseSize + 2*(len(key)+len(cmd)) + value.approximateSize()
 				c.size += e.size
 				ch = e.ch
