@@ -1463,20 +1463,24 @@ func (p *pipe) DoCacheFn(ctx context.Context, cmd Cacheable, ttl time.Duration, 
 	ck, cc := cmds.CacheKey(cmd)
 	now := time.Now()
 
-	cfs, hasFnSupport := p.cache.(cacheFnStore)
+	_, hasFnSupport := p.cache.(cacheFnStore)
 
 	if v, entry := p.cache.Flight(ck, cc, ttl, now); v.typ != 0 {
 		// Cache hit — check for previously stored extra
 		if hasFnSupport {
-			if extra := cfs.GetExtra(ck, cc); extra != nil {
-				return newResultWithExtra(v, nil, extra)
+			if cEntry, ok := entry.(*cacheEntry); ok {
+				if extra := cEntry.extra.Load(); extra != nil {
+					return newResultWithExtra(v, nil, extra)
+				}
 			}
 		}
 		// No stored extra — invoke fn and store the result
 		if fn != nil {
 			if extra := fn(v); extra != nil {
 				if hasFnSupport {
-					cfs.SetExtra(ck, cc, extra)
+					if cEntry, ok := entry.(*cacheEntry); ok {
+						cEntry.extra.Store(extra)
+					}
 				}
 				return newResultWithExtra(v, nil, extra)
 			}
@@ -1490,15 +1494,19 @@ func (p *pipe) DoCacheFn(ctx context.Context, cmd Cacheable, ttl time.Duration, 
 		}
 		// Check for extra stored by another goroutine
 		if hasFnSupport {
-			if extra := cfs.GetExtra(ck, cc); extra != nil {
-				return newResultWithExtra(msg, nil, extra)
+			if cEntry, ok := entry.(*cacheEntry); ok {
+				if extra := cEntry.extra.Load(); extra != nil {
+					return newResultWithExtra(v, nil, extra)
+				}
 			}
 		}
 		// Invoke fn outside the lock and store result
 		if fn != nil {
 			if extra := fn(msg); extra != nil {
 				if hasFnSupport {
-					cfs.SetExtra(ck, cc, extra)
+					if cEntry, ok := entry.(*cacheEntry); ok {
+						cEntry.extra.Store(extra)
+					}
 				}
 				return newResultWithExtra(msg, nil, extra)
 			}
@@ -1533,9 +1541,7 @@ func (p *pipe) DoCacheFn(ctx context.Context, cmd Cacheable, ttl time.Duration, 
 	// Invoke fn outside the lock and store result
 	if fn != nil {
 		if extra := fn(exec[1]); extra != nil {
-			if hasFnSupport {
-				cfs.SetExtra(ck, cc, extra)
-			}
+			//we don't have a cache entry yet, so we can't actually set extra :/
 			return newResultWithExtra(exec[1], nil, extra)
 		}
 	}
