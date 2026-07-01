@@ -588,7 +588,7 @@ func (r *prettyValkeyResult) MarshalJSON() ([]byte, error) {
 // ValkeyMessage is a valkey response message, it may be a nil response
 type ValkeyMessage struct {
 	attrs *ValkeyMessage
-	stash *cacheStash
+	stash *atomic.Pointer[any]
 	bytes *byte
 	array *ValkeyMessage
 
@@ -1598,17 +1598,17 @@ func (m *ValkeyMessage) CachePXAT() int64 {
 // DoMultiCache.
 func (m *ValkeyMessage) CachePut(val any) {
 	if m.stash != nil {
-		m.stash.val.Store(&val)
+		m.stash.Store(&val)
 	}
 }
 
 // CacheGet retrieves the user-provided value previously stored with CachePut.
 // It returns nil if no value has been stored or if the message is not from the
 // client side cache.
-func (m *ValkeyMessage) CacheGet() any {
+func (m *ValkeyMessage) CacheGet() *any {
 	if m.stash != nil {
-		if p := m.stash.val.Load(); p != nil {
-			return *p
+		if p := m.stash.Load(); p != nil {
+			return p
 		}
 	}
 	return nil

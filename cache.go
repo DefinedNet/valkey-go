@@ -3,6 +3,7 @@ package valkey
 import (
 	"context"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -98,7 +99,11 @@ func (a *adapter) Update(key, cmd string, val ValkeyMessage) (sxat int64) {
 			sxat = flight.xat
 			val.setExpireAt(sxat)
 		}
-		val.stash = &cacheStash{}
+		if val.stash == nil {
+			val.stash = &atomic.Pointer[any]{}
+		} else {
+			val.stash.Store(nil)
+		}
 		a.store.Set(key+cmd, val)
 		flight.set(val, nil)
 		entries[cmd] = nil

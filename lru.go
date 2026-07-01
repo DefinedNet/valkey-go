@@ -115,6 +115,9 @@ func (c *lru) Flight(key, cmd string, ttl time.Duration, now time.Time) (v Valke
 			v = e.val
 			c.list.MoveToBack(ele)
 			ce = e
+			if v.stash == nil {
+				v.stash = &atomic.Pointer[any]{}
+			}
 			goto ret
 		} else {
 			c.list.Remove(ele)
@@ -231,7 +234,11 @@ func (c *lru) Update(key, cmd string, value ValkeyMessage) (pxat int64) {
 					pxat = cpttl
 					value.setExpireAt(pxat)
 				}
-				value.stash = &cacheStash{}
+				if value.stash == nil {
+					value.stash = &atomic.Pointer[any]{}
+				} else {
+					value.stash.Store(nil)
+				}
 				e.val = value
 				e.size = entryBaseSize + 2*(len(key)+len(cmd)) + value.approximateSize()
 				c.size += e.size
