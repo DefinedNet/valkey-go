@@ -231,7 +231,12 @@ func (c *lru) Update(key, cmd string, value ValkeyMessage) (pxat int64) {
 					pxat = cpttl
 					value.setExpireAt(pxat)
 				}
-				value.stash = &cacheStash{}
+				// Keep a stash the caller pre-seeded (pipe.go shares it with the
+				// reply handed back to the fetching goroutine so a CachePut right
+				// after a miss lands here); only allocate one if absent.
+				if value.stash == nil {
+					value.stash = &cacheStash{}
+				}
 				e.val = value
 				e.size = entryBaseSize + 2*(len(key)+len(cmd)) + value.approximateSize()
 				c.size += e.size
