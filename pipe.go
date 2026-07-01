@@ -636,6 +636,11 @@ func (p *pipe) _backgroundRead() (err error) {
 			} else {
 				cp := msg
 				cp.attrs = cacheMark
+				// Share one stash between the cached entry and the reply the
+				// fetching goroutine gets back, so a CachePut right after this
+				// miss is visible to later cache hits (which read the entry).
+				cp.stash = &cacheStash{}
+				msg.stash = cp.stash
 				msg.setExpireAt(p.cache.Update(ck, cc, cp))
 			}
 		} else if ff >= 4 && len(msg.values()) >= 2 && multi[0].IsOptIn() { // if unfulfilled multi commands are lead by opt-in and get a success response
@@ -649,6 +654,8 @@ func (p *pipe) _backgroundRead() (err error) {
 					if pttl := msg.values()[i].intlen; pttl >= 0 {
 						cp.setExpireAt(now.Add(time.Duration(pttl) * time.Millisecond).UnixMilli())
 					}
+					cp.stash = &cacheStash{}
+					msgs[i].stash = cp.stash
 					msgs[i].setExpireAt(p.cache.Update(ck, cc, cp))
 				}
 			} else {
@@ -659,6 +666,8 @@ func (p *pipe) _backgroundRead() (err error) {
 				if pttl := msg.values()[ci-1].intlen; pttl >= 0 {
 					cp.setExpireAt(now.Add(time.Duration(pttl) * time.Millisecond).UnixMilli())
 				}
+				cp.stash = &cacheStash{}
+				msg.values()[ci].stash = cp.stash
 				msg.values()[ci].setExpireAt(p.cache.Update(ck, cc, cp))
 			}
 		}
